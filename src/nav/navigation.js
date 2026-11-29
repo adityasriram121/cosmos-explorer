@@ -194,7 +194,7 @@ export class Navigation {
       endDir.addScaledVector(pole, 0.55 * s).normalize();
     }
     const ratio = Math.max(1.0001, D0 / view);
-    const duration = opts.duration ?? THREE.MathUtils.clamp(2.2 + 0.42 * Math.log(ratio), 2.5, 14);
+    const duration = opts.duration ?? THREE.MathUtils.clamp(1.8 + 0.1 * Math.log(ratio), 2.2, 6);
     this.follow = null;
     this.autopilot = { kind: 'goto', body, t: 0, duration, D0, D1: view, startDir, endDir, q0: e.camera.quaternion.clone() };
     e.events.emit('goto:start', body);
@@ -207,7 +207,7 @@ export class Navigation {
     const rel0 = e.cam.subToKm(L, new THREE.Vector3()), rel1 = toUPos.subToKm(L, new THREE.Vector3());
     const D0 = Math.max(rel0.length(), 1), D1 = Math.max(rel1.length(), 1);
     const ratio = Math.max(D0 / D1, D1 / D0);
-    const duration = opts.duration ?? THREE.MathUtils.clamp(2.5 + 0.4 * Math.log(ratio), 3, 12);
+    const duration = opts.duration ?? THREE.MathUtils.clamp(2 + 0.09 * Math.log(ratio), 2.5, 6);
     this.follow = null;
     this.autopilot = { kind: 'point', look: L, t: 0, duration, D0, D1, startDir: rel0.normalize(), endDir: rel1.normalize(), q0: e.camera.quaternion.clone(), followBody: opts.followBody || null };
     e.events.emit('goto:start', null);
