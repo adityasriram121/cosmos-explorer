@@ -28,7 +28,12 @@ export class Navigation {
     this.autopilot = null;
     this.speedKmS = 0; this.nearestKm = Infinity; this.locationName = '';
     this._look = { dx: 0, dy: 0 }; this._orbit = { dx: 0, dy: 0 };
+    this._lookVel = { x: 0, y: 0 };   // smoothed look (rad/s-ish), gives a buttery feel
     this._roll = 0;
+    this._zoomLog = 0;                // pending zoom, in natural-log distance units
+    // on-screen touch controls write here: x = strafe, y = forward(+)/back(-), up = rise/sink, boost
+    this.virtual = { x: 0, y: 0, up: 0, boost: false };
+    this.pointerLocked = false;
     this._bindInput();
   }
 
@@ -39,30 +44,119 @@ export class Navigation {
   _bindInput() {
     const canvas = this.engine.renderer.domElement;
     const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+    const S = this.engine.settings;
+    const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyQ', 'KeyE', 'KeyC', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown']);
     addEventListener('keydown', e => {
       if (typing(e)) return;
-      this.keys.add(e.code);
+      if (e.ctrlKey || e.metaKey || e.altKey) { this.keys.clear(); return; } // never fight browser shortcuts (Ctrl+W!)
+      if (MOVE_KEYS.has(e.code)) { this.keys.add(e.code); if (e.code.startsWith('Arrow') || e.code.startsWith('Page')) e.preventDefault(); }
+      if (e.repeat) return;
       if (e.code === 'KeyG' && this.engine.selected) this.goTo(this.engine.selected);
       if (e.code === 'KeyH') this.goHome();
       if (e.code === 'Space') { e.preventDefault(); this.stop(); }
+      if (e.code === 'KeyV') this.togglePointerLock();
+      if (e.code === 'Equal' || e.code === 'NumpadAdd') this.zoomStep(-1);
+      if (e.code === 'Minus' || e.code === 'NumpadSubtract') this.zoomStep(1);
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
-    let drag = null;
+    document.addEventListener('visibilitychange', () => this.keys.clear());
+
+    // ---- pointers: mouse, pen and touch through one path
+    const pts = new Map(); // id -> {x, y, type, button}
+    let pinch = null;       // {d, mx, my}
+    const pinchState = () => {
+      const [a, b] = [...pts.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    };
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('pointerdown', e => { drag = { b: e.button, x: e.clientX, y: e.clientY }; canvas.setPointerCapture?.(e.pointerId); });
-    canvas.addEventListener('pointerup', e => { drag = null; canvas.releasePointerCapture?.(e.pointerId); });
+    canvas.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, button: e.button });
+      try { canvas.setPointerCapture?.(e.pointerId); } catch { /* synthetic */ }
+      if (pts.size === 2) pinch = pinchState();
+      if (e.pointerType === 'touch') this.engine.events.emit('touch:used');
+    });
+    const end = e => { pts.delete(e.pointerId); pinch = pts.size === 2 ? pinchState() : null; try { canvas.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ } };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
     canvas.addEventListener('pointermove', e => {
-      if (!drag) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-      if (drag.b === 2 || e.altKey) { this._orbit.dx += dx; this._orbit.dy += dy; }
+      if (this.pointerLocked) return; // handled by mousemove below
+      const p = pts.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if (pts.size >= 2) {
+        // two fingers: pinch = zoom, move together = look
+        const s = pinchState();
+        if (pinch && pinch.d > 0 && s.d > 0) this._zoomLog += Math.log(pinch.d / s.d);
+        if (pinch) { this._look.dx += (s.mx - pinch.mx) * 0.5; this._look.dy += (s.my - pinch.my) * 0.5; }
+        pinch = s;
+        return;
+      }
+      const wantsOrbit = p.button === 2 || e.altKey || (p.type === 'touch' && this.follow && S.get('touchOrbit'));
+      if (wantsOrbit) { this._orbit.dx += dx; this._orbit.dy += dy; }
       else { this._look.dx += dx; this._look.dy += dy; }
       if (this.autopilot && (Math.abs(dx) + Math.abs(dy) > 2)) this.autopilot.userLook = true;
     });
+    // ---- pointer lock: continuous mouse-look like a game (V to toggle, Esc to leave)
+    document.addEventListener('pointerlockchange', () => {
+      this.pointerLocked = document.pointerLockElement === canvas;
+      this.engine.events.emit('toast', this.pointerLocked ? 'Mouse-look on · move the mouse to look · V or Esc to exit' : 'Mouse-look off');
+    });
+    document.addEventListener('mousemove', e => {
+      if (!this.pointerLocked) return;
+      this._look.dx += e.movementX; this._look.dy += e.movementY;
+    });
+    // ---- wheel: zoom toward the focused object (default) or change flight speed; Shift swaps
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
-      this.speedMult = THREE.MathUtils.clamp(this.speedMult * Math.pow(1.0018, -e.deltaY), 0.001, 1000);
+      const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      const zoom = !!S.get('wheelZoom') !== e.shiftKey;
+      if (zoom) this._zoomLog += THREE.MathUtils.clamp(dy, -300, 300) * 0.0016;
+      else {
+        this.speedMult = THREE.MathUtils.clamp(this.speedMult * Math.pow(1.0018, -dy), 0.001, 1000);
+        this.engine.events.emit('toast', `Flight speed ×${this.speedMult < 10 ? this.speedMult.toFixed(2) : Math.round(this.speedMult)}`);
+      }
     }, { passive: false });
+  }
+
+  togglePointerLock() {
+    const canvas = this.engine.renderer.domElement;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    else canvas.requestPointerLock?.();
+  }
+
+  /** Zoom by one notch: dir -1 = in, +1 = out. */
+  zoomStep(dir) { this._zoomLog += dir * 0.35; }
+
+  /** What the wheel/pinch zooms toward: the followed body, else the selected one if it's roughly in view. */
+  _zoomTarget() {
+    if (this.follow) return this.follow.body;
+    const b = this.engine.selected; if (!b) return null;
+    const rel = this.engine.relKm(b.upos, _v);
+    const fwd = _v2.set(0, 0, -1).applyQuaternion(this.engine.camera.quaternion);
+    const ang = Math.acos(THREE.MathUtils.clamp(rel.clone().normalize().dot(fwd), -1, 1));
+    return ang < (this.engine.camera.fov * Math.PI / 180) * 0.75 ? b : null;
+  }
+
+  _applyZoom(dt) {
+    if (Math.abs(this._zoomLog) < 1e-5 || this.autopilot) { if (this.autopilot) this._zoomLog = 0; return; }
+    const step = this._zoomLog * (1 - Math.exp(-dt / 0.11));
+    this._zoomLog -= step;
+    const e = this.engine, t = this._zoomTarget();
+    if (t) {
+      const off = this.follow && this.follow.body === t ? this.follow.offset : e.cam.subToKm(t.upos, new THREE.Vector3());
+      const len = off.length() || 1;
+      const vol = VOLUMETRIC_KINDS.has(t.kind);
+      const minD = vol ? t.radiusKm * 0.02 : t.radiusKm * 1.003 + 0.02;
+      const maxD = vol ? t.radiusKm * 400 : Math.max(t.radiusKm * 5e4, 2e9);
+      const nl = THREE.MathUtils.clamp(len * Math.exp(step), minD, maxD);
+      off.multiplyScalar(nl / len);
+      if (!(this.follow && this.follow.body === t)) { e.cam.copy(t.upos); e.cam.addKm(off); }
+    } else {
+      // nothing focused: dolly along the view direction, scaled by distance to the nearest thing
+      const fwd = _v.set(0, 0, -1).applyQuaternion(e.camera.quaternion);
+      const d = -step * Math.max(this.nearestKm, 1) * 1.2;
+      if (this.follow) this.follow.offset.addScaledVector(fwd, d); else e.cam.addScaledKm(fwd, d);
+    }
   }
 
   // ---------------------------------------------------------------- public API
@@ -216,11 +310,22 @@ export class Navigation {
 
     if (this.autopilot) { this._stepAutopilot(ctx); }
     else {
-      // ---- rotation (mouse look, roll)
-      const lookSpeed = 0.0022 * (camera.fov / 60);
-      if (this._look.dx || this._look.dy) {
-        _q.setFromAxisAngle(_v.set(0, 1, 0), -this._look.dx * lookSpeed); camera.quaternion.multiply(_q);
-        _q.setFromAxisAngle(_v.set(1, 0, 0), -this._look.dy * lookSpeed); camera.quaternion.multiply(_q);
+      // ---- rotation (mouse/touch look with smoothing, arrow keys, roll)
+      const S = e.settings;
+      const sens = (S.get('lookSensitivity') ?? 1) * (camera.fov / 60);
+      const inv = S.get('invertLook') ? -1 : 1;
+      const k = this.keys;
+      const ax = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
+      const ay = (k.has('ArrowDown') ? 1 : 0) - (k.has('ArrowUp') ? 1 : 0);
+      // target angular velocity (rad/s) from this frame's pointer motion + arrow keys
+      const tx = (this._look.dx * 0.0022 * sens) / Math.max(dt, 1e-3) + ax * 1.1 * sens;
+      const ty = (this._look.dy * 0.0022 * sens * inv) / Math.max(dt, 1e-3) + ay * 1.1 * sens * inv;
+      const a = 1 - Math.exp(-dt / (this.pointerLocked ? 0.025 : 0.045));
+      this._lookVel.x += (tx - this._lookVel.x) * a;
+      this._lookVel.y += (ty - this._lookVel.y) * a;
+      if (Math.abs(this._lookVel.x) + Math.abs(this._lookVel.y) > 1e-5) {
+        _q.setFromAxisAngle(_v.set(0, 1, 0), -this._lookVel.x * dt); camera.quaternion.multiply(_q);
+        _q.setFromAxisAngle(_v.set(1, 0, 0), -this._lookVel.y * dt); camera.quaternion.multiply(_q);
       }
       const roll = (this.keys.has('KeyQ') ? 1 : 0) - (this.keys.has('KeyE') ? 1 : 0);
       this._roll += (roll * 1.4 - this._roll) * Math.min(1, dt * 8);
@@ -240,15 +345,16 @@ export class Navigation {
         if (this.follow) this.follow.offset.copy(off); else { cam.copy(pivot.upos); cam.addKm(off); }
       }
 
-      // ---- translation
-      const k = this.keys;
-      const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
-      const r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
-      const u = (k.has('KeyR') ? 1 : 0) - (k.has('KeyF') ? 1 : 0);
-      const boost = (k.has('ShiftLeft') || k.has('ShiftRight') ? 12 : 1) * (k.has('ControlLeft') || k.has('ControlRight') ? 0.08 : 1);
+      // ---- translation (keys + on-screen touch joystick)
+      const vi = this.virtual;
+      const f = THREE.MathUtils.clamp((k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) + vi.y, -1, 1);
+      const r = THREE.MathUtils.clamp((k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + vi.x, -1, 1);
+      const u = THREE.MathUtils.clamp((k.has('KeyR') || k.has('PageUp') ? 1 : 0) - (k.has('KeyF') || k.has('PageDown') ? 1 : 0) + vi.up, -1, 1);
+      const boost = (k.has('ShiftLeft') || k.has('ShiftRight') || vi.boost ? 12 : 1) * (k.has('KeyC') ? 0.08 : 1);
       const base = THREE.MathUtils.clamp(this.nearestKm * 0.75, 0.002, 5e7 * KM_PER_LY) * this.speedMult * boost;
       const target = _v.set(r, u, -f);
-      if (target.lengthSq() > 0) target.normalize().multiplyScalar(base).applyQuaternion(camera.quaternion);
+      if (target.lengthSq() > 1) target.normalize();
+      if (target.lengthSq() > 0) target.multiplyScalar(base).applyQuaternion(camera.quaternion);
       const tau = target.lengthSq() > 0 ? 0.25 : 0.12;
       this.vel.lerp(target, 1 - Math.exp(-dt / tau));
       if (this.vel.lengthSq() < 1e-12) this.vel.set(0, 0, 0);
@@ -261,6 +367,7 @@ export class Navigation {
       this._orbit.dx = this._orbit.dy = 0;
     }
     this._look.dx = this._look.dy = 0;
+    this._applyZoom(dt);
 
     // ---- follow: ride along with a moving body
     if (this.follow) {
@@ -356,7 +463,8 @@ export class Navigation {
   }
 }
 
-const GALACTIC_NORTH_V = new THREE.Vector3(...GALACTIC_NORTH).normalize();
+const VOLUMETRIC_KINDS = new Set(['galaxy', 'nebula', 'cluster', 'galaxy_group', 'supercluster', 'structure', 'void']);
+const GALACTIC_NORTH_V =new THREE.Vector3(...GALACTIC_NORTH).normalize();
 
 function lookQuat(dir, camera) {
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);

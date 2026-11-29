@@ -7,20 +7,33 @@ const SECTIONS = [
     [['W', 'A', 'S', 'D'], 'Move forward / left / back / right'],
     [['R', 'F'], 'Move up / down'],
     [['Q', 'E'], 'Roll'],
-    [['Drag'], 'Look around'],
-    [['Shift'], 'Boost'],
-    [['Ctrl'], 'Slow / precise'],
-    [['Wheel'], 'Change speed'],
+    [['Shift'], 'Boost ×12 (hold)'],
+    [['C'], 'Slow / precise (hold)'],
     [['Space'], 'Stop'],
+    [['Drag'], 'Look around'],
+    [['Right-drag'], 'Orbit the focused object'],
+    [['← ↑ ↓ →'], 'Look with the keyboard'],
+    [['V'], 'Mouse-look mode (Esc exits)'],
   ]],
   ['Explore', [
     [['Click'], 'Select object'],
     [['Double-click'], 'Fly to object'],
+    [['Wheel', '+', '−'], 'Zoom toward / away from it'],
+    [['Shift+Wheel'], 'Change flight speed'],
     [['G'], 'Go to selected'],
     [['H'], 'Home (Earth)'],
     [['Z'], 'Zoom out one scale level'],
     [['/'], 'Search'],
     [['Esc'], 'Deselect / close'],
+  ]],
+  ['Touch', [
+    [['Tap'], 'Select object'],
+    [['Double-tap'], 'Fly to object'],
+    [['Drag'], 'Orbit focused object / look'],
+    [['Pinch'], 'Zoom'],
+    [['Two-finger drag'], 'Look around'],
+    [['Joystick'], 'Fly (bottom-left)'],
+    [['▲ ▼ ⚡'], 'Rise, sink, boost'],
   ]],
   ['View & time', [
     [['L'], 'Toggle labels'],
@@ -44,7 +57,7 @@ export class Help {
         el('div', null, el('div.hp-title', { text: 'Controls' }), el('div.hp-subtitle', { text: 'Fly anywhere from the surface of Earth to the edge of Laniakea.' })),
         el('button.ib', { title: 'Close (Esc)', 'aria-label': 'Close help', html: icon('close'), onclick: () => this.close() })),
       el('div.hp-cols', ...cols),
-      el('div.hp-foot', { html: 'Distances are to scale. Objects tagged <b>Documented</b> come from real catalogues; everything else is procedurally generated.' }));
+      el('div.hp-foot', { html: 'Prefer the wheel to set speed? Change it under <b>Layers → Controls</b>. Distances are to scale. Objects tagged <b>Documented</b> come from real catalogues; everything else is procedurally generated.' }));
     this.root = el('div.cx-help', { onclick: e => { if (e.target === this.root) this.close(); } }, this.card);
     parent.appendChild(this.root);
     this.isOpen = false;

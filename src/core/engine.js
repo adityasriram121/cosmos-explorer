@@ -21,6 +21,18 @@ export class Engine {
       labels: true, orbitsPlanets: true, orbitsMoons: true, orbitsDwarf: false, orbitGalactic: false,
       belts: true, oortCloud: true, starBrightness: 1.0, galaxyBrightness: 1.0, bloom: true,
       lensing: true, procedural: true, exposure: 1.0,
+      // controls
+      wheelZoom: true, invertLook: false, lookSensitivity: 1.0, touchOrbit: true,
+    });
+    // remember control preferences between visits
+    const KEEP = ['wheelZoom', 'invertLook', 'lookSensitivity', 'touchOrbit'];
+    try {
+      const saved = JSON.parse(localStorage.getItem('cosmos.controls') || '{}');
+      for (const k of KEEP) if (k in saved) this.settings.set(k, saved[k]);
+    } catch { /* private mode etc. */ }
+    this.settings.on('change', k => {
+      if (!KEEP.includes(k)) return;
+      try { localStorage.setItem('cosmos.controls', JSON.stringify(Object.fromEntries(KEEP.map(x => [x, this.settings.get(x)])))); } catch { /* ignore */ }
     });
     this.registry = new Registry(this);
     this.time = new SimTime();

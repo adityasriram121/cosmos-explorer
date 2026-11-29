@@ -11,6 +11,7 @@ const TOGGLES = [
   ['Display', [['labels', 'Labels', 'L'], ['bloom', 'Bloom', 'B'], ['lensing', 'Gravitational lensing']]],
   ['Orbits', [['orbitsPlanets', 'Planet orbits', 'O'], ['orbitsMoons', 'Moon orbits', 'O'], ['orbitsDwarf', 'Dwarf & comet orbits'], ['orbitGalactic', 'Galactic orbit']]],
   ['Structures', [['belts', 'Asteroid & Kuiper belts'], ['oortCloud', 'Oort cloud'], ['procedural', 'Procedural universe']]],
+  ['Controls', [['wheelZoom', 'Scroll wheel zooms (off: sets speed)'], ['invertLook', 'Invert look up/down'], ['touchOrbit', 'Touch drag orbits the focused object']]],
 ];
 const SLIDERS = [
   ['starBrightness', 'Star brightness', 0, 3, 0.05],
@@ -45,6 +46,7 @@ export class Toolbar {
     });
     colB.appendChild(el('div.pop-sec', { text: 'Brightness' }));
     for (const [key, label, min, max, step] of SLIDERS) colB.appendChild(this.sliderRow(key, label, min, max, step));
+    colB.appendChild(this.sliderRow('lookSensitivity', 'Look sensitivity', 0.2, 3, 0.05));
     const layerBody = el('div.pop-body', null, colA, colB);
     const layersPop = el('div.pop.pop-layers', null, el('div.pop-title', { text: 'Layers & rendering' }), layerBody);
     const layersBtn = this.btn('layers', 'Layers & rendering', () => this.togglePop(layersPop, layersBtn));

@@ -13,6 +13,7 @@ import { Toolbar, toggleOrbits } from './toolbar.js';
 import { LabelManager } from './labels.js';
 import { Reticle } from './reticle.js';
 import { Help } from './help.js';
+import { TouchControls } from './touch.js';
 
 export { showLoading, hideLoading, toast };
 
@@ -40,7 +41,9 @@ export function initUI(engine) {
   const info = new InfoPanel(engine, root, { toast });
   const help = new Help(root);
   const toolbar = new Toolbar(engine, root, { openHelp: () => help.toggle(), toast });
+  const touch = new TouchControls(engine, document.body);
   mountToasts(root);
+  engine.events.on('toast', text => toast(text, { key: 'ctl', ms: 1600 }));
 
   // ── selection events
   const onSelect = b => { info.show(b); reticle.setBody(b); root.classList.toggle('has-sel', !!b); };
@@ -53,7 +56,10 @@ export function initUI(engine) {
   let introShown = false;
   const intro = () => {
     if (introShown) return; introShown = true;
-    setTimeout(() => toast('<b>Click</b> to select · <b>Double-click</b> to fly · <b>?</b> for help', { html: true, ms: 6500, key: 'intro' }), 700);
+    const tip = touch.visible
+      ? '<b>Tap</b> to select · <b>Double-tap</b> to fly · <b>Pinch</b> to zoom · joystick to fly'
+      : '<b>WASD</b> fly · <b>Drag</b> look · <b>Wheel</b> zoom · <b>Double-click</b> to fly there · <b>?</b> help';
+    setTimeout(() => toast(tip, { html: true, ms: 7000, key: 'intro' }), 700);
   };
   engine.events.on('loading', (text, fraction) => {
     if (fraction != null && fraction >= 1) { hideLoading(); intro(); }
@@ -62,7 +68,7 @@ export function initUI(engine) {
 
   // ── canvas click picking
   const isCanvas = t => t && t.tagName === 'CANVAS' && (t === engine.renderer?.domElement || engine.container?.contains?.(t));
-  let down = null;
+  let down = null, lastTap = null;
   addEventListener('pointerdown', e => {
     if (e.button !== 0 || !isCanvas(e.target)) { down = null; return; }
     down = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -77,8 +83,13 @@ export function initUI(engine) {
     const nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
     let hit = null;
     try { hit = engine.registry.pick(ctx, nx, ny); } catch (err) { console.error('pick failed', err); }
+    // double-tap (touch / pen): fly to what was tapped
+    const now = performance.now();
+    const dbl = e.pointerType !== 'mouse' && lastTap && now - lastTap.t < 360 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40;
+    lastTap = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
+    if (dbl && (hit || engine.selected)) { goTo(hit || engine.selected); return; }
     if (hit) engine.select(hit);
-    else if (engine.selected) engine.select(null);
+    else if (engine.selected && e.pointerType === 'mouse') engine.select(null); // a stray tap shouldn't drop the selection
   }, true);
   addEventListener('dblclick', e => {
     if (!isCanvas(e.target) || !engine.selected) return;
