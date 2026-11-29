@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>smoke</title></head>
+<body>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { instancedBufferAttribute, vec3, float, uv, length, smoothstep } from 'three/tsl';
+import { createHarness } from './harness.js';
+const { engine } = await createHarness({ startKm: [0, 0, 5e4] });
+const sphere = new THREE.Mesh(new THREE.SphereGeometry(6371, 64, 32), new THREE.MeshBasicNodeMaterial({ color: 0x3388ff }));
+engine.scene.add(sphere);
+const N = 5000, arr = new Float32Array(N * 3);
+for (let i = 0; i < N * 3; i++) arr[i] = (Math.random() - 0.5) * 2e5;
+const attr = new THREE.InstancedBufferAttribute(arr, 3);
+const m = new THREE.PointsNodeMaterial({ positionNode: instancedBufferAttribute(attr), sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+m.sizeNode = float(6);
+m.colorNode = vec3(3, 2, 1).mul(smoothstep(0.5, 0.0, length(uv().sub(0.5))));
+const s = new THREE.Sprite(m); s.count = N; s.frustumCulled = false; engine.scene.add(s);
+engine.addModule({ update() { sphere.position.set(0, 0, 0).sub(engine.cam.km); s.position.copy(sphere.position); } });
+engine.start();
+</script>
+</body></html>

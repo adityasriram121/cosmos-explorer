@@ -1,0 +1,23 @@
+Planetary textures: Solar System Scope (https://www.solarsystemscope.com/textures/)
+License: Creative Commons Attribution 4.0 International (CC BY 4.0) - https://creativecommons.org/licenses/by/4.0/
+Based on NASA elevation and imagery data. Ceres, Eris, Haumea and Makemake maps are artistic ("fictional") renditions.
+
+Files (key <- original file name):
+  sun.jpg <- 2k_sun.jpg (822427 bytes)
+  mercury.jpg <- 2k_mercury.jpg (872555 bytes)
+  venus_surface.jpg <- 2k_venus_surface.jpg (885075 bytes)
+  venus_atmosphere.jpg <- 2k_venus_atmosphere.jpg (229696 bytes)
+  earth_day.jpg <- 8k_earth_daymap.jpg (4565076 bytes)
+  earth_night.jpg <- 2k_earth_nightmap.jpg (255287 bytes)
+  earth_clouds.jpg <- 2k_earth_clouds.jpg (965676 bytes)
+  moon.jpg <- 2k_moon.jpg (1053869 bytes)
+  mars.jpg <- 2k_mars.jpg (750547 bytes)
+  jupiter.jpg <- 2k_jupiter.jpg (498976 bytes)
+  saturn.jpg <- 2k_saturn.jpg (199916 bytes)
+  saturn_ring.png <- 2k_saturn_ring_alpha.png (12119 bytes)
+  uranus.jpg <- 2k_uranus.jpg (77751 bytes)
+  neptune.jpg <- 2k_neptune.jpg (241580 bytes)
+  ceres.jpg <- 2k_ceres_fictional.jpg (1127678 bytes)
+  eris.jpg <- 2k_eris_fictional.jpg (1070441 bytes)
+  haumea.jpg <- 2k_haumea_fictional.jpg (900211 bytes)
+  makemake.jpg <- 2k_makemake_fictional.jpg (1179218 bytes)

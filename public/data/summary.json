@@ -1,0 +1,26 @@
+{
+  "generated": "2026-11-28T04:13:25.004Z",
+  "stars": {
+    "source": "HYG Database (hygdata_v41.csv), astronexus, CC BY-SA 4.0",
+    "count": 109400,
+    "named": 94257,
+    "withProperName": 460,
+    "withHip": 107736,
+    "skippedSun": 1,
+    "skippedUnknownDistance": 10225,
+    "skippedBadRows": 0,
+    "droppedForSize": 0,
+    "maxDistLy": 3229.271034209699,
+    "binBytes": 3500800,
+    "metaBytes": 4069147
+  },
+  "exoplanets": {
+    "source": "NASA Exoplanet Archive pscomppars (exoplanets_pscomppars.csv)",
+    "hosts": 4865,
+    "planets": 6473,
+    "multiPlanetHosts": 1073,
+    "hostsWithHip": 805,
+    "hostsWithoutDistance": 28,
+    "bytes": 2184081
+  }
+}

@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>galaxies test</title>
+<style>
+#lbl { position: fixed; inset: 0; pointer-events: none; font: 11px system-ui, sans-serif; z-index: 5; }
+#lbl div { position: absolute; transform: translate(6px, -50%); white-space: nowrap; text-shadow: 0 0 3px #000; opacity: .85; }
+#info { position: fixed; right: 8px; top: 8px; width: 300px; color: #cde; font: 12px system-ui, sans-serif; background: #0008; padding: 8px; border-radius: 6px; z-index: 10; white-space: pre-wrap; }
+#keys { position: fixed; left: 8px; bottom: 8px; color: #8ab; font: 11px monospace; z-index: 10; white-space: pre; }
+</style></head>
+<body>
+<div id="lbl"></div><div id="info">loading…</div>
+<div id="keys">1 outside MW face-on  2 inside (Sun→GC)  3 MW edge-on  4 near M31  5 LMC/SMC  6 Local Group 5 Mly
+7 Virgo  8 Laniakea 500 Mly  9 M33   O orbit  L labels  [ ] brightness  click = pick</div>
+<script type="module" src="./galaxies.js"></script>
+</body></html>

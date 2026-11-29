@@ -1,0 +1,20 @@
+{
+  "sun": "/textures/sun.jpg",
+  "mercury": "/textures/mercury.jpg",
+  "venus_surface": "/textures/venus_surface.jpg",
+  "venus_atmosphere": "/textures/venus_atmosphere.jpg",
+  "earth_day": "/textures/earth_day.jpg",
+  "earth_night": "/textures/earth_night.jpg",
+  "earth_clouds": "/textures/earth_clouds.jpg",
+  "moon": "/textures/moon.jpg",
+  "mars": "/textures/mars.jpg",
+  "jupiter": "/textures/jupiter.jpg",
+  "saturn": "/textures/saturn.jpg",
+  "saturn_ring": "/textures/saturn_ring.png",
+  "uranus": "/textures/uranus.jpg",
+  "neptune": "/textures/neptune.jpg",
+  "ceres": "/textures/ceres.jpg",
+  "eris": "/textures/eris.jpg",
+  "haumea": "/textures/haumea.jpg",
+  "makemake": "/textures/makemake.jpg"
+}
