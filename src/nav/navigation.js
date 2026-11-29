@@ -110,7 +110,13 @@ export class Navigation {
       e.preventDefault();
       const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
       const zoom = !!S.get('wheelZoom') !== e.shiftKey;
-      if (zoom) this._zoomLog += THREE.MathUtils.clamp(dy, -300, 300) * 0.0016;
+      if (zoom) {
+        // accelerating zoom: a quick spin of the wheel covers many orders of magnitude
+        const now = performance.now();
+        this._wheelBoost = now - (this._wheelT || 0) < 140 ? Math.min((this._wheelBoost || 1) * 1.18, 5) : 1;
+        this._wheelT = now;
+        this._zoomLog += THREE.MathUtils.clamp(dy, -300, 300) * 0.0022 * this._wheelBoost;
+      }
       else {
         this.speedMult = THREE.MathUtils.clamp(this.speedMult * Math.pow(1.0018, -dy), 0.001, 1000);
         this.engine.events.emit('toast', `Flight speed ×${this.speedMult < 10 ? this.speedMult.toFixed(2) : Math.round(this.speedMult)}`);
@@ -147,7 +153,7 @@ export class Navigation {
       const len = off.length() || 1;
       const vol = VOLUMETRIC_KINDS.has(t.kind);
       const minD = vol ? t.radiusKm * 0.02 : t.radiusKm * 1.003 + 0.02;
-      const maxD = vol ? t.radiusKm * 400 : Math.max(t.radiusKm * 5e4, 2e9);
+      const maxD = MAX_DIST_LY * KM_PER_LY; // no per-system limit: scroll from a planet out to Laniakea
       const nl = THREE.MathUtils.clamp(len * Math.exp(step), minD, maxD);
       off.multiplyScalar(nl / len);
       if (!(this.follow && this.follow.body === t)) { e.cam.copy(t.upos); e.cam.addKm(off); }
@@ -375,7 +381,7 @@ export class Navigation {
       if (!e.registry.get(b.id) && !b.data.keepFollow) this.follow = null;
       else {
         cam.copy(b.upos); cam.addKm(this.follow.offset);
-        if (this.follow.offset.length() > Math.max(b.radiusKm * 3000, 5e8)) this.follow = null;
+        // stay locked on the body however far you zoom; flying off with WASD or going elsewhere ends it
       }
     }
 
